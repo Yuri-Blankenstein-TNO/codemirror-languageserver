@@ -520,9 +520,12 @@ export class LanguageServerPlugin implements PluginValue {
         if (pos === null) {
             return null;
         }
+        const formatted = await formatContents(contents);
+        if (!formatted.value.length) {
+            return null;
+        }
         const dom = document.createElement('div');
         dom.classList.add('documentation');
-        const formatted = await formatContents(contents);
         if (formatted.isHTML || this.allowHTMLContent) {
             dom.innerHTML = formatted.value;
         } else {
