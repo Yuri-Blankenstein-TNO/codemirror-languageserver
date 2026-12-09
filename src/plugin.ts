@@ -407,6 +407,7 @@ export class LanguageServerPlugin implements PluginValue {
     private documentVersion: number;
     private allowHTMLContent: boolean;
     private synchronizationMethod: SynchronizationMethod;
+    private documentDirty = false;
 
     constructor(
         private view: EditorView,
@@ -444,6 +445,7 @@ export class LanguageServerPlugin implements PluginValue {
             return;
         }
 
+        this.documentDirty = true;
         switch (this.synchronizationMethod) {
             case SynchronizationMethod.Full:
                 this.sendChanges([
@@ -467,6 +469,10 @@ export class LanguageServerPlugin implements PluginValue {
         if (this.client.initializePromise) {
             await this.client.initializePromise;
         }
+        if (this.documentDirty) {
+            documentText = fullDocument(this.view.state).toString();
+            this.documentDirty = false;
+        }
         this.client.textDocumentDidOpen({
             textDocument: {
                 uri: this.documentUri,
@@ -480,9 +486,10 @@ export class LanguageServerPlugin implements PluginValue {
     public async sendChanges(
         contentChanges: LSP.TextDocumentContentChangeEvent[],
     ) {
-        if (!this.client.ready) {
+        if (!this.client.ready || !this.documentDirty) {
             return;
         }
+        this.documentDirty = false;
         try {
             await this.client.textDocumentDidChange({
                 textDocument: {
