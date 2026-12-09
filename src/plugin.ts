@@ -584,33 +584,16 @@ export class LanguageServerPlugin implements PluginValue {
 
         let items = 'items' in result ? result.items : result;
 
-        const [span, match] = prefixMatch(items);
-        const token = context.matchBefore(match);
-        let { pos } = context;
-
-        if (token) {
-            pos = token.from;
-            const word = token.text.toLowerCase();
-            if (/^\w+$/.test(word)) {
-                items = items
-                    .filter(({ label, filterText }) => {
-                        const text = filterText ?? label;
-                        return text.toLowerCase().startsWith(word);
-                    })
-                    .sort((a, b) => {
-                        const aText = a.sortText ?? a.label;
-                        const bText = b.sortText ?? b.label;
-                        switch (true) {
-                            case aText.startsWith(token.text) &&
-                                !bText.startsWith(token.text):
-                                return -1;
-                            case !aText.startsWith(token.text) &&
-                                bText.startsWith(token.text):
-                                return 1;
-                        }
-                        return 0;
-                    });
-            }
+        const matchedItems = items.filter(({ textEdit }) => {
+            if (!isLSPTextEdit(textEdit)) return false;
+            const start = textEdit.range.start;
+            return (
+                start.line < line ||
+                (start.line === line && start.character < character)
+            );
+        });
+        if (matchedItems.length) {
+            items = matchedItems;
         }
         const options = items.map((item) => {
             const {
@@ -702,7 +685,7 @@ export class LanguageServerPlugin implements PluginValue {
         });
 
         return {
-            from: pos,
+            from: context.pos,
             options,
             filter: false,
         };
@@ -904,34 +887,6 @@ function escapeHTML(text: string): string {
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
-}
-
-function toSet(chars: Set<string>) {
-    let preamble = '';
-    let flat = Array.from(chars).join('');
-    const words = /\w/.test(flat);
-    if (words) {
-        preamble += '\\w';
-        flat = flat.replace(/\w/g, '');
-    }
-    return `[${preamble}${flat.replace(/[^\w\s]/g, '\\$&')}]`;
-}
-
-function prefixMatch(items: LSP.CompletionItem[]) {
-    const first = new Set<string>();
-    const rest = new Set<string>();
-
-    for (const item of items) {
-        const text = item.textEdit?.newText || item.label;
-        const initial = text[0];
-        first.add(initial);
-        for (let i = 1; i < text.length; i++) {
-            rest.add(text[i]);
-        }
-    }
-
-    const source = toSet(first) + toSet(rest) + '*$';
-    return [new RegExp('^' + source), new RegExp(source)];
 }
 
 function isLSPTextEdit(
