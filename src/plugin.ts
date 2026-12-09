@@ -85,6 +85,7 @@ interface LSPNotifyMap {
     initialized: LSP.InitializedParams;
     'textDocument/didChange': LSP.DidChangeTextDocumentParams;
     'textDocument/didOpen': LSP.DidOpenTextDocumentParams;
+    'textDocument/didClose': LSP.DidCloseTextDocumentParams;
 }
 
 // Server to client
@@ -272,6 +273,10 @@ export class LanguageServerClient<InitializationOptions = unknown> {
 
     public textDocumentDidOpen(params: LSP.DidOpenTextDocumentParams) {
         return this.notify('textDocument/didOpen', params);
+    }
+
+    public textDocumentDidClose(params: LSP.DidCloseTextDocumentParams) {
+        return this.notify('textDocument/didClose', params);
     }
 
     public textDocumentDidChange(params: LSP.DidChangeTextDocumentParams) {
