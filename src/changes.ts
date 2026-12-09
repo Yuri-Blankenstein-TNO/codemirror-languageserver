@@ -1,9 +1,9 @@
-import type { Text, ChangeSet } from '@codemirror/state';
+import type { EditorState, ChangeSet } from '@codemirror/state';
 import type * as LSP from 'vscode-languageserver-protocol';
 import { offsetToPos, posToOffset } from './pos.js';
 
 export function changeSetToEvents(
-    doc: Text,
+    state: EditorState,
     changes: ChangeSet,
 ): LSP.TextDocumentContentChangeEvent[] {
     const events: LSP.TextDocumentContentChangeEvent[] = [];
@@ -11,8 +11,8 @@ export function changeSetToEvents(
     changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
         events.push({
             range: {
-                start: offsetToPos(doc, fromA),
-                end: offsetToPos(doc, toA),
+                start: offsetToPos(state, fromA),
+                end: offsetToPos(state, toA),
             },
             text: inserted.toString(),
         });
@@ -22,7 +22,8 @@ export function changeSetToEvents(
         if (!('range' in a)) return 1;
         if (!('range' in b)) return -1;
         return (
-            posToOffset(doc, b.range.start) - posToOffset(doc, a.range.start)
+            posToOffset(state, b.range.start) -
+            posToOffset(state, a.range.start)
         );
     });
 

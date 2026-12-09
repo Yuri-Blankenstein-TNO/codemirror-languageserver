@@ -21,7 +21,12 @@ import { marked } from 'marked';
 import type { PublishDiagnosticsParams } from 'vscode-languageserver-protocol';
 import type * as LSP from 'vscode-languageserver-protocol';
 
-import { posToOffset, offsetToPos } from './pos.js';
+import {
+    posToOffset,
+    offsetToPos,
+    fullDocument,
+    isEditableRange,
+} from './pos.js';
 import { changeSetToEvents } from './changes.js';
 
 const timeout = 10000;
@@ -430,7 +435,7 @@ export class LanguageServerPlugin implements PluginValue {
         this.client.attachPlugin(this);
 
         this.initialize({
-            documentText: this.view.state.doc.toString(),
+            documentText: fullDocument(this.view.state).toString(),
         });
     }
 
@@ -443,13 +448,13 @@ export class LanguageServerPlugin implements PluginValue {
             case SynchronizationMethod.Full:
                 this.sendChanges([
                     {
-                        text: this.view.state.doc.toString(),
+                        text: fullDocument(this.view.state).toString(),
                     },
                 ]);
                 break;
 
             case SynchronizationMethod.Incremental:
-                this.sendChanges(changeSetToEvents(startState.doc, changes));
+                this.sendChanges(changeSetToEvents(startState, changes));
                 break;
         }
     }
@@ -492,7 +497,7 @@ export class LanguageServerPlugin implements PluginValue {
     }
 
     public requestDiagnostics(view: EditorView) {
-        this.sendChanges([{ text: view.state.doc.toString() }]);
+        this.sendChanges([{ text: fullDocument(view.state).toString() }]);
     }
 
     public async requestHoverTooltip(
@@ -511,11 +516,11 @@ export class LanguageServerPlugin implements PluginValue {
             return null;
         }
         const { contents, range } = result;
-        let pos = posToOffset(view.state.doc, { line, character })!;
+        let pos = posToOffset(view.state, { line, character })!;
         let end: number;
         if (range) {
-            pos = posToOffset(view.state.doc, range.start)!;
-            end = posToOffset(view.state.doc, range.end);
+            pos = posToOffset(view.state, range.start)!;
+            end = posToOffset(view.state, range.end);
         }
         if (pos === null) {
             return null;
@@ -620,14 +625,24 @@ export class LanguageServerPlugin implements PluginValue {
                 ) {
                     const changes = [];
 
+                    if (
+                        (isLSPTextEdit(textEdit) &&
+                            !isEditableRange(view.state, textEdit.range)) ||
+                        additionalTextEdits?.some(
+                            (edit) => !isEditableRange(view.state, edit.range),
+                        )
+                    ) {
+                        console.error(
+                            'Cannot apply completion outside the editable document',
+                        );
+                        return;
+                    }
+
                     if (isLSPTextEdit(textEdit)) {
                         changes.push({
-                            from: posToOffset(
-                                view.state.doc,
-                                textEdit.range.start,
-                            ),
+                            from: posToOffset(view.state, textEdit.range.start),
                             to: Math.max(
-                                posToOffset(view.state.doc, textEdit.range.end),
+                                posToOffset(view.state, textEdit.range.end),
                                 to,
                             ),
                             insert: textEdit.newText,
@@ -643,11 +658,8 @@ export class LanguageServerPlugin implements PluginValue {
                     if (additionalTextEdits) {
                         for (const edit of additionalTextEdits) {
                             changes.push({
-                                from: posToOffset(
-                                    view.state.doc,
-                                    edit.range.start,
-                                ),
-                                to: posToOffset(view.state.doc, edit.range.end),
+                                from: posToOffset(view.state, edit.range.start),
+                                to: posToOffset(view.state, edit.range.end),
                                 insert: edit.newText,
                             });
                         }
@@ -718,8 +730,8 @@ export class LanguageServerPlugin implements PluginValue {
             view.dispatch(
                 view.state.update({
                     selection: {
-                        anchor: posToOffset(view.state.doc, range.start),
-                        head: posToOffset(view.state.doc, range.end),
+                        anchor: posToOffset(view.state, range.start),
+                        head: posToOffset(view.state, range.end),
                     },
                     scrollIntoView: true,
                 }),
@@ -786,8 +798,8 @@ export class LanguageServerPlugin implements PluginValue {
 
         const diagnostics = params.diagnostics
             .map(({ range, message, severity }) => ({
-                from: posToOffset(this.view.state.doc, range.start)!,
-                to: posToOffset(this.view.state.doc, range.end)!,
+                from: posToOffset(this.view.state, range.start)!,
+                to: posToOffset(this.view.state, range.end)!,
                 severity: (
                     {
                         [DiagnosticSeverity.Error]: 'error',
@@ -831,6 +843,10 @@ export interface LanguageServerBaseOptions {
     documentUri: string;
     /** Language identifier as defined by the LSP specification. */
     languageId: string;
+    /** Hidden text supplied before the editable document. */
+    prefix?: string;
+    /** Hidden text supplied after the editable document. */
+    suffix?: string;
 }
 
 /** Options for creating a {@link LanguageServerClient}. */

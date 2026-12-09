@@ -3,7 +3,7 @@ import type { EditorView } from '@codemirror/view';
 import type * as LSP from 'vscode-languageserver-protocol';
 
 import { languageServerPlugin } from './plugin.js';
-import { offsetToPos, posToOffset } from './pos.js';
+import { isEditableRange, offsetToPos, posToOffset } from './pos.js';
 
 /**
  * Facet for configuring LSP formatting options (tab size, spaces vs tabs, etc.).
@@ -29,9 +29,13 @@ function getFormattingOptions(view: EditorView): LSP.FormattingOptions {
 }
 
 function applyTextEdits(view: EditorView, edits: LSP.TextEdit[]) {
+    if (edits.some((edit) => !isEditableRange(view.state, edit.range))) {
+        console.error('Cannot apply formatting outside the editable document');
+        return;
+    }
     const changes = edits.map((edit) => ({
-        from: posToOffset(view.state.doc, edit.range.start),
-        to: posToOffset(view.state.doc, edit.range.end),
+        from: posToOffset(view.state, edit.range.start),
+        to: posToOffset(view.state, edit.range.end),
         insert: edit.newText,
     }));
     view.dispatch(view.state.update({ changes }));
@@ -81,8 +85,8 @@ export function formatSelection(view: EditorView): boolean {
         .textDocumentRangeFormatting({
             textDocument: { uri: plugin.documentUri },
             range: {
-                start: offsetToPos(view.state.doc, from),
-                end: offsetToPos(view.state.doc, to),
+                start: offsetToPos(view.state, from),
+                end: offsetToPos(view.state, to),
             },
             options: getFormattingOptions(view),
         })

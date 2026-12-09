@@ -8,9 +8,7 @@ export const hoverTooltip = (): Extension =>
     cmHoverTooltip((view, pos): Promise<Tooltip | null> => {
         const plugin = view.plugin(languageServerPlugin);
         return (
-            plugin?.requestHoverTooltip(
-                view,
-                offsetToPos(view.state.doc, pos),
-            ) ?? null
+            plugin?.requestHoverTooltip(view, offsetToPos(view.state, pos)) ??
+            null
         );
     });

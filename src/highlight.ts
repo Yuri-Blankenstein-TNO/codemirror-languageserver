@@ -93,7 +93,7 @@ const highlightPlugin = ViewPlugin.fromClass(
 
             const result = await plugin.client.textDocumentDocumentHighlight({
                 textDocument: { uri: plugin.documentUri },
-                position: offsetToPos(state.doc, pos),
+                position: offsetToPos(state, pos),
             });
 
             if (view.state.selection.main.head !== pos) {
@@ -109,12 +109,9 @@ const highlightPlugin = ViewPlugin.fromClass(
 
             const decorations = result
                 .map((highlight) => {
-                    const from = posToOffset(
-                        view.state.doc,
-                        highlight.range.start,
-                    );
-                    const to = posToOffset(view.state.doc, highlight.range.end);
-                    if (from == null || to == null) return null;
+                    const from = posToOffset(view.state, highlight.range.start);
+                    const to = posToOffset(view.state, highlight.range.end);
+                    if (from == null || to == null || from >= to) return null;
                     return decorationForKind(highlight.kind).range(from, to);
                 })
                 .filter((d) => d != null)

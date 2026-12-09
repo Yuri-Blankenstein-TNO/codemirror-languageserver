@@ -3,7 +3,7 @@ import { EditorView, showPanel, Panel } from '@codemirror/view';
 import type * as LSP from 'vscode-languageserver-protocol';
 
 import { languageServerPlugin } from './plugin.js';
-import { offsetToPos, posToOffset } from './pos.js';
+import { isEditableRange, offsetToPos, posToOffset } from './pos.js';
 
 const openRenamePanel = StateEffect.define<string>();
 const closeRenamePanel = StateEffect.define<null>();
@@ -35,9 +35,15 @@ function applyWorkspaceEdit(view: EditorView, edit: LSP.WorkspaceEdit) {
         const edits = edit.changes[plugin.documentUri];
         if (edits) {
             for (const e of edits) {
+                if (!isEditableRange(view.state, e.range)) {
+                    console.error(
+                        'Cannot rename outside the editable document',
+                    );
+                    return;
+                }
                 changes.push({
-                    from: posToOffset(view.state.doc, e.range.start),
-                    to: posToOffset(view.state.doc, e.range.end),
+                    from: posToOffset(view.state, e.range.start),
+                    to: posToOffset(view.state, e.range.end),
                     insert: e.newText,
                 });
             }
@@ -50,9 +56,15 @@ function applyWorkspaceEdit(view: EditorView, edit: LSP.WorkspaceEdit) {
                 if (change.textDocument.uri !== plugin.documentUri) continue;
                 for (const e of change.edits) {
                     if ('newText' in e) {
+                        if (!isEditableRange(view.state, e.range)) {
+                            console.error(
+                                'Cannot rename outside the editable document',
+                            );
+                            return;
+                        }
                         changes.push({
-                            from: posToOffset(view.state.doc, e.range.start),
-                            to: posToOffset(view.state.doc, e.range.end),
+                            from: posToOffset(view.state, e.range.start),
+                            to: posToOffset(view.state, e.range.end),
                             insert: e.newText,
                         });
                     }
@@ -118,7 +130,7 @@ async function performRename(view: EditorView, newName: string) {
 
     const result = await plugin.client.textDocumentRename({
         textDocument: { uri: plugin.documentUri },
-        position: offsetToPos(view.state.doc, pos),
+        position: offsetToPos(view.state, pos),
         newName,
     });
 
@@ -151,7 +163,7 @@ export function renameSymbol(view: EditorView): boolean {
         plugin.client
             .textDocumentPrepareRename({
                 textDocument: { uri: plugin.documentUri },
-                position: offsetToPos(view.state.doc, pos),
+                position: offsetToPos(view.state, pos),
             })
             .then((result) => {
                 if (!result) return;
@@ -159,8 +171,8 @@ export function renameSymbol(view: EditorView): boolean {
                     'placeholder' in result
                         ? result.placeholder
                         : view.state.doc.sliceString(
-                              posToOffset(view.state.doc, result.start),
-                              posToOffset(view.state.doc, result.end),
+                              posToOffset(view.state, result.start),
+                              posToOffset(view.state, result.end),
                           );
                 view.dispatch({
                     effects: openRenamePanel.of(placeholder),

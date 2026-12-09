@@ -5,21 +5,21 @@ import { offsetToPos } from './pos.js';
 function requestDefinition(view: EditorView, pos: number): boolean {
     const plugin = view.plugin(languageServerPlugin);
     if (!plugin) return false;
-    plugin.requestDefinition(view, offsetToPos(view.state.doc, pos));
+    plugin.requestDefinition(view, offsetToPos(view.state, pos));
     return true;
 }
 
 function requestDeclaration(view: EditorView, pos: number): boolean {
     const plugin = view.plugin(languageServerPlugin);
     if (!plugin) return false;
-    plugin.requestDeclaration(view, offsetToPos(view.state.doc, pos));
+    plugin.requestDeclaration(view, offsetToPos(view.state, pos));
     return true;
 }
 
 function requestTypeDefinition(view: EditorView, pos: number): boolean {
     const plugin = view.plugin(languageServerPlugin);
     if (!plugin) return false;
-    plugin.requestTypeDefinition(view, offsetToPos(view.state.doc, pos));
+    plugin.requestTypeDefinition(view, offsetToPos(view.state, pos));
     return true;
 }
 

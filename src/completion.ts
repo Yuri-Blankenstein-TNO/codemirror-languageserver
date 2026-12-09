@@ -35,7 +35,7 @@ export const autocompletion = (): Extension =>
                 }
                 return await plugin.requestCompletion(
                     context,
-                    offsetToPos(state.doc, pos),
+                    offsetToPos(state, pos),
                     {
                         triggerCharacter: trigChar,
                         triggerKind: trigKind,

@@ -61,6 +61,8 @@ This sets up all built-in features: completion, hover, diagnostics, go-to-defini
 | `workspaceFolders` | `WorkspaceFolder[]` | LSP workspace folders |
 | `documentUri` | `string` | URI of the document being edited |
 | `languageId` | `string` | Language identifier ([spec](https://microsoft.github.io/language-server-protocol/specification#textDocumentItem)) |
+| `prefix` | `string` | Hidden text prepended to the document sent to the server (default: empty) |
+| `suffix` | `string` | Hidden text appended to the document sent to the server (default: empty) |
 | `initializationOptions` | `object` | Server-specific initialization options |
 | `locale` | `string` | Locale for the LSP session (e.g. `'en'`) |
 | `allowHTMLContent` | `boolean` | Trust raw HTML in hover/completion content (default: `false`) |

@@ -43,6 +43,7 @@ import { autocompletion } from './completion.js';
 import { documentHighlight } from './highlight.js';
 import { mouseHandler } from './mouse.js';
 import { renameExtension } from './rename.js';
+import { documentPrefix, documentSuffix } from './pos.js';
 
 interface LanguageServerOptions<
     InitializationOptions = unknown,
@@ -85,6 +86,8 @@ export function languageServerWithTransport<InitializationOptions = unknown>(
     options: LanguageServerOptions<InitializationOptions>,
 ) {
     return [
+        documentPrefix.of(options.prefix ?? ''),
+        documentSuffix.of(options.suffix ?? ''),
         languageServerPlugin.of({
             client:
                 options.client ||
