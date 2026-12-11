@@ -655,7 +655,21 @@ export class LanguageServerPlugin implements PluginValue {
                         }
                     }
 
-                    view.dispatch(view.state.update({ changes }));
+                    const completionChange = changes[0];
+                    const changeSet = view.state.changes(changes);
+                    const completionStart = changeSet.mapPos(
+                        completionChange.from,
+                        -1,
+                    );
+
+                    view.dispatch({
+                        changes: changeSet,
+                        selection: {
+                            anchor:
+                                completionStart +
+                                completionChange.insert.length,
+                        },
+                    });
                 },
                 type: kind && CompletionItemKindMap[kind].toLowerCase(),
             };
