@@ -1,6 +1,6 @@
 import { insertCompletionText } from '@codemirror/autocomplete';
-import { setDiagnostics } from '@codemirror/lint';
-import { Facet } from '@codemirror/state';
+import { forceLinting } from '@codemirror/lint';
+import { Facet, StateEffect } from '@codemirror/state';
 import { EditorView, Tooltip, ViewPlugin } from '@codemirror/view';
 import { JSONRPCClient, WebSocketTransport } from './jsonrpc.js';
 import type { Transport } from './jsonrpc.js';
@@ -15,7 +15,8 @@ import type {
     CompletionContext,
     CompletionResult,
 } from '@codemirror/autocomplete';
-import type { Text } from '@codemirror/state';
+import type { Diagnostic } from '@codemirror/lint';
+import type { ChangeSet, Text } from '@codemirror/state';
 import type { PluginValue, ViewUpdate } from '@codemirror/view';
 import { marked } from 'marked';
 import type { PublishDiagnosticsParams } from 'vscode-languageserver-protocol';
@@ -30,6 +31,18 @@ import {
 import { changeSetToEvents } from './changes.js';
 
 const timeout = 10000;
+
+/** Marks a transaction made when the language server published new diagnostics. */
+export const diagnosticsUpdated = StateEffect.define<null>();
+
+/** Maps diagnostics through changes to the document. */
+function mapDiagnostics(diagnostics: Diagnostic[], changes: ChangeSet) {
+    return diagnostics.map((d) => {
+        const from = changes.mapPos(d.from, 1);
+        const to = Math.max(from, changes.mapPos(d.to, -1));
+        return { ...d, from, to };
+    });
+}
 
 const CompletionItemKindMap = Object.fromEntries(
     Object.entries(CompletionItemKind).map(([key, value]) => [value, key]),
@@ -407,6 +420,7 @@ export class LanguageServerPlugin implements PluginValue {
     private documentVersion: number;
     private allowHTMLContent: boolean;
     private synchronizationMethod: SynchronizationMethod;
+    private diagnostics: Diagnostic[] = [];
     private documentDirty = false;
 
     constructor(
@@ -446,6 +460,9 @@ export class LanguageServerPlugin implements PluginValue {
         }
 
         this.documentDirty = true;
+
+        this.diagnostics = mapDiagnostics(this.diagnostics, changes);
+
         switch (this.synchronizationMethod) {
             case SynchronizationMethod.Full:
                 this.sendChanges([
@@ -831,7 +848,14 @@ export class LanguageServerPlugin implements PluginValue {
                 return 0;
             });
 
-        this.view.dispatch(setDiagnostics(this.view.state, diagnostics));
+        this.diagnostics = diagnostics;
+        this.view.dispatch({ effects: diagnosticsUpdated.of(null) });
+        forceLinting(this.view);
+    }
+
+    /** Returns the diagnostics the language server last published, mapped to the current document. */
+    public getDiagnostics(): Diagnostic[] {
+        return this.diagnostics;
     }
 }
 
